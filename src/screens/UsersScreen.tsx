@@ -417,9 +417,6 @@ export const UsersScreen: React.FC<UsersScreenProps> = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {userPrescriptions.map((rx) => {
                       const items = rx.user_prescription_items || [];
-                      const imgUrl = rx.prescription_url
-                        ? supabase.storage.from('prescriptions').getPublicUrl(rx.prescription_url).data.publicUrl
-                        : null;
                       return (
                         <div key={rx.id} className="bg-surface-container-lowest border border-outline-variant/30 rounded-xl p-4 flex flex-col gap-3">
                           <div className="flex items-start justify-between">
@@ -437,13 +434,25 @@ export const UsersScreen: React.FC<UsersScreenProps> = () => {
                             </span>
                           </div>
 
-                          {imgUrl && (
-                            <button
-                              onClick={() => setRxImageModal(imgUrl)}
-                              className="w-full h-28 rounded-lg overflow-hidden border border-outline-variant/30 bg-white hover:opacity-80 transition-opacity"
-                            >
-                              <img src={imgUrl} alt="Prescription" className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
-                            </button>
+                          {rx.prescription_url && (
+                            <div className="grid grid-cols-2 gap-2">
+                              {rx.prescription_url.split(',').map((url: string, idx: number) => {
+                                const fullUrl = supabase.storage.from('prescriptions').getPublicUrl(url).data.publicUrl;
+                                return (
+                                  <button
+                                    key={idx}
+                                    onClick={() => url.toLowerCase().endsWith('.pdf') ? window.open(fullUrl, '_blank') : setRxImageModal(fullUrl)}
+                                    className="w-full h-24 rounded-lg overflow-hidden border border-outline-variant/30 bg-white hover:opacity-80 transition-opacity"
+                                  >
+                                    {url.toLowerCase().endsWith('.pdf') ? (
+                                      <div className="w-full h-full flex items-center justify-center bg-zinc-100 text-zinc-500 font-bold text-xs">PDF</div>
+                                    ) : (
+                                      <img src={fullUrl} alt={`Prescription ${idx + 1}`} className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
                           )}
 
                           {items.length > 0 && (

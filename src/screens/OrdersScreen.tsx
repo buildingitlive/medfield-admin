@@ -701,27 +701,29 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
                   <div className="space-y-3">
                     {detailsModal.prescription_url && (
                       <div className="p-3 bg-surface-container-low rounded-xl border border-outline-variant/30">
-                        <p className="text-xs font-semibold text-on-surface mb-2">📄 Prescription Uploaded</p>
-                        <div className="flex items-start gap-3">
-                          <div className="w-20 h-20 rounded-lg overflow-hidden border border-outline-variant/30 bg-white flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
-                            onClick={() => window.open(supabase.storage.from('prescriptions').getPublicUrl(detailsModal.prescription_url!).data.publicUrl, '_blank')}
-                          >
-                            <img
-                              src={supabase.storage.from('prescriptions').getPublicUrl(detailsModal.prescription_url).data.publicUrl}
-                              alt="Prescription"
-                              className="w-full h-full object-cover"
-                              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                            />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs text-on-surface-variant break-all mb-1.5">{detailsModal.prescription_url.split('/').pop()}</p>
-                            <button
-                              onClick={() => window.open(supabase.storage.from('prescriptions').getPublicUrl(detailsModal.prescription_url!).data.publicUrl, '_blank')}
-                              className="text-xs text-primary font-semibold hover:underline"
-                            >
-                              View Full Image →
-                            </button>
-                          </div>
+                        <p className="text-xs font-semibold text-on-surface mb-2">📄 Prescriptions Uploaded</p>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                          {detailsModal.prescription_url.split(',').map((url, idx) => (
+                            <div key={idx} className="flex flex-col gap-1.5">
+                              <div className="w-full h-24 rounded-lg overflow-hidden border border-outline-variant/30 bg-white cursor-pointer hover:opacity-80 transition-opacity relative group"
+                                onClick={() => window.open(supabase.storage.from('prescriptions').getPublicUrl(url).data.publicUrl, '_blank')}
+                              >
+                                {url.toLowerCase().endsWith('.pdf') ? (
+                                  <div className="w-full h-full flex items-center justify-center bg-zinc-100">
+                                    <span className="text-xs font-bold text-zinc-500">PDF</span>
+                                  </div>
+                                ) : (
+                                  <img
+                                    src={supabase.storage.from('prescriptions').getPublicUrl(url).data.publicUrl}
+                                    alt={`Prescription ${idx + 1}`}
+                                    className="w-full h-full object-cover"
+                                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                                  />
+                                )}
+                              </div>
+                              <p className="text-[10px] text-on-surface-variant truncate">{url.split('/').pop()}</p>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     )}

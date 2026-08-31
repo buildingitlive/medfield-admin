@@ -233,27 +233,29 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = () 
             <h4 className="text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-3 flex items-center gap-1.5">
               <FileText className="w-3.5 h-3.5" /> Prescription
             </h4>
-            <div className="flex items-start gap-3 p-3 bg-surface-container-low rounded-xl border border-outline-variant/30">
-              <div
-                className="w-20 h-20 rounded-lg overflow-hidden border border-outline-variant/30 bg-white flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
-                onClick={() => window.open(supabase.storage.from('prescriptions').getPublicUrl(order.prescription_url!).data.publicUrl, '_blank')}
-              >
-                <img
-                  src={supabase.storage.from('prescriptions').getPublicUrl(order.prescription_url!).data.publicUrl}
-                  alt="Prescription"
-                  className="w-full h-full object-cover"
-                  onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs text-on-surface-variant break-all mb-1.5">{order.prescription_url.split('/').pop()}</p>
-                <button
-                  onClick={() => window.open(supabase.storage.from('prescriptions').getPublicUrl(order.prescription_url!).data.publicUrl, '_blank')}
-                  className="text-xs text-primary font-semibold hover:underline"
-                >
-                  View Full Image →
-                </button>
-              </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 bg-surface-container-low rounded-xl border border-outline-variant/30">
+              {order.prescription_url.split(',').map((url, idx) => (
+                <div key={idx} className="flex flex-col gap-1.5">
+                  <div
+                    className="w-full h-24 rounded-lg overflow-hidden border border-outline-variant/30 bg-white cursor-pointer hover:opacity-80 transition-opacity relative group"
+                    onClick={() => window.open(supabase.storage.from('prescriptions').getPublicUrl(url).data.publicUrl, '_blank')}
+                  >
+                    {url.toLowerCase().endsWith('.pdf') ? (
+                      <div className="w-full h-full flex items-center justify-center bg-zinc-100">
+                        <span className="text-xs font-bold text-zinc-500">PDF</span>
+                      </div>
+                    ) : (
+                      <img
+                        src={supabase.storage.from('prescriptions').getPublicUrl(url).data.publicUrl}
+                        alt={`Prescription ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                        onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                      />
+                    )}
+                  </div>
+                  <p className="text-[10px] text-on-surface-variant truncate">{url.split('/').pop()}</p>
+                </div>
+              ))}
             </div>
           </div>
         )}
