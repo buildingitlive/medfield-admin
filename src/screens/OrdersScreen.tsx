@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, ChevronLeft, ChevronRight, MoreVertical, X, ArrowUp, ArrowDown, MapPin, Package, CheckCircle, Info, Plus, Loader2, FileText, Pill, Trash2, Ban } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { PrescriptionFile } from '../components/PrescriptionFile';
 import { QuantityWheel } from '../components/QuantityWheel';
 
 interface OrdersScreenProps {
@@ -705,21 +706,8 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                           {detailsModal.prescription_url.split(',').map((url, idx) => (
                             <div key={idx} className="flex flex-col gap-1.5">
-                              <div className="w-full h-24 rounded-lg overflow-hidden border border-outline-variant/30 bg-white cursor-pointer hover:opacity-80 transition-opacity relative group"
-                                onClick={() => window.open(supabase.storage.from('prescriptions').getPublicUrl(url).data.publicUrl, '_blank')}
-                              >
-                                {url.toLowerCase().endsWith('.pdf') ? (
-                                  <div className="w-full h-full flex items-center justify-center bg-zinc-100">
-                                    <span className="text-xs font-bold text-zinc-500">PDF</span>
-                                  </div>
-                                ) : (
-                                  <img
-                                    src={supabase.storage.from('prescriptions').getPublicUrl(url).data.publicUrl}
-                                    alt={`Prescription ${idx + 1}`}
-                                    className="w-full h-full object-cover"
-                                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                                  />
-                                )}
+                              <div className="w-full h-24 rounded-lg overflow-hidden border border-outline-variant/30 bg-white hover:opacity-80 transition-opacity relative group">
+                                <PrescriptionFile path={url} alt={`Prescription ${idx + 1}`} />
                               </div>
                               <p className="text-[10px] text-on-surface-variant truncate">{url.split('/').pop()}</p>
                             </div>

@@ -36,6 +36,17 @@ export function usePushNotification() {
         // Check current subscription
         let subscription = await registration.pushManager.getSubscription();
 
+        // A subscription made with an older server key can never receive messages
+        const currentKey = subscription?.options.applicationServerKey;
+        if (subscription && currentKey && import.meta.env.VITE_VAPID_PUBLIC_KEY) {
+          const expected = urlBase64ToUint8Array(import.meta.env.VITE_VAPID_PUBLIC_KEY);
+          const actual = new Uint8Array(currentKey);
+          if (actual.length !== expected.length || actual.some((byte, i) => byte !== expected[i])) {
+            await subscription.unsubscribe();
+            subscription = null;
+          }
+        }
+
         if (!subscription) {
           // Ask for permission if not already granted
           if (Notification.permission !== 'granted') {
@@ -59,14 +70,12 @@ export function usePushNotification() {
         // Save the subscription to Supabase
         const subJson = subscription.toJSON();
         
-        await supabase.from('push_subscriptions').upsert({
-          user_id: user.id,
-          role: role, // 'partner' or 'admin'
-          endpoint: subJson.endpoint,
-          p256dh: subJson.keys?.p256dh,
-          auth: subJson.keys?.auth,
-          updated_at: new Date().toISOString()
-        }, { onConflict: 'endpoint' });
+        const { error } = await supabase.rpc('save_push_subscription', {
+          p_endpoint: subJson.endpoint,
+          p_p256dh: subJson.keys?.p256dh,
+          p_auth: subJson.keys?.auth,
+        });
+        if (error) throw error;
 
       } catch (err) {
         console.error('Failed to register push notification:', err);
