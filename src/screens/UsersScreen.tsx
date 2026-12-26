@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, Filter, Mail, Phone, Calendar, ArrowLeft, X, Loader2, ShieldAlert, ShieldCheck, FileText, Pill, ExternalLink } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../lib/supabase';
+import { PrescriptionFile } from '../components/PrescriptionFile';
 
 interface UsersScreenProps {
   onNavigate: (route: string) => void;
@@ -436,22 +437,14 @@ export const UsersScreen: React.FC<UsersScreenProps> = () => {
 
                           {rx.prescription_url && (
                             <div className="grid grid-cols-2 gap-2">
-                              {rx.prescription_url.split(',').map((url: string, idx: number) => {
-                                const fullUrl = supabase.storage.from('prescriptions').getPublicUrl(url).data.publicUrl;
-                                return (
-                                  <button
-                                    key={idx}
-                                    onClick={() => url.toLowerCase().endsWith('.pdf') ? window.open(fullUrl, '_blank') : setRxImageModal(fullUrl)}
-                                    className="w-full h-24 rounded-lg overflow-hidden border border-outline-variant/30 bg-white hover:opacity-80 transition-opacity"
-                                  >
-                                    {url.toLowerCase().endsWith('.pdf') ? (
-                                      <div className="w-full h-full flex items-center justify-center bg-zinc-100 text-zinc-500 font-bold text-xs">PDF</div>
-                                    ) : (
-                                      <img src={fullUrl} alt={`Prescription ${idx + 1}`} className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
-                                    )}
-                                  </button>
-                                );
-                              })}
+                              {rx.prescription_url.split(',').map((url: string, idx: number) => (
+                                <div
+                                  key={idx}
+                                  className="w-full h-24 rounded-lg overflow-hidden border border-outline-variant/30 bg-white hover:opacity-80 transition-opacity"
+                                >
+                                  <PrescriptionFile path={url} alt={`Prescription ${idx + 1}`} onOpenImage={setRxImageModal} />
+                                </div>
+                              ))}
                             </div>
                           )}
 

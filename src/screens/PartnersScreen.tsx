@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Edit2, X, Loader2, MapPin, Phone, Mail, Check, ChevronDown, Trash2 } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { supabase, signUpWithoutSwitchingUser } from '../lib/supabase';
 
 interface PartnersScreenProps {
   onNavigate: (route: string) => void;
@@ -113,19 +113,18 @@ export const PartnersScreen: React.FC<PartnersScreenProps> = () => {
       }
 
       // Create new partner: first sign up in auth, then insert partner row
-      const { error: authError } = await supabase.auth.signUp({
-        email: registeredEmail,
-        password: form.password || 'TempPass123!',
-      });
+      const { data: authData, error: authError } = await signUpWithoutSwitchingUser(registeredEmail, form.password);
 
-      if (authError) {
-        setError(authError.message);
+      // Supabase reports an email that is already in use as a user with no identities
+      if (authError || !authData.user || authData.user.identities?.length === 0) {
+        setError(authError?.message || 'An account with this email or phone already exists.');
         setSaving(false);
         return;
       }
 
       // Insert partner row
       const { error: insertError } = await supabase.from('partners').insert({
+        user_id: authData.user.id,
         email: registeredEmail,
         name: form.name,
         phone: form.phone,

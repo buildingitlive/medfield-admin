@@ -82,9 +82,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    // Check partners by email, or phone, or user id
-    let partnerData = null;
-    if (userEmail) {
+    // Check partners by login, then by email, phone, or id
+    let { data: partnerData } = await supabase.from('partners').select('*').eq('user_id', currentUser.id).maybeSingle();
+    if (!partnerData && userEmail) {
       const { data } = await supabase.from('partners').select('*').eq('email', userEmail).maybeSingle();
       partnerData = data;
     }

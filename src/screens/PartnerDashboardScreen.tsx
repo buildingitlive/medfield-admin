@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Package, Clock, MapPin, Phone, X, Loader2, History, CheckCircle2, IndianRupee, Users, FileText } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../lib/supabase';
+import { PrescriptionFile } from '../components/PrescriptionFile';
 import { useAuth } from '../contexts/AuthContext';
 
 interface PartnerDashboardScreenProps {
@@ -52,30 +53,8 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = () 
 
   const markDelivered = async (orderId: string) => {
     setMarking(true);
-    await supabase.from('orders').update({ status: 'Delivered' }).eq('id', orderId);
-    
-    // Emit notifications
-    const targetOrder = orders.find(o => o.id === orderId);
-    const shortId = orderId.split('-')[0];
-    await supabase.from('notifications').insert([
-      {
-        recipient_type: 'admin',
-        title: `Order #${shortId} Delivered`,
-        description: `Order successfully delivered by partner ${partnerProfile?.name || 'Partner'}.`,
-        type: 'order_delivered',
-        link: `/orders?id=${orderId}`,
-        is_read: false
-      },
-      {
-        recipient_type: 'user',
-        recipient_id: targetOrder?.user_id || null,
-        title: 'Order Delivered 🎉',
-        description: `Your order #${shortId} has been delivered successfully. Thank you for choosing MedField!`,
-        type: 'order_delivered',
-        link: `/orders?id=${orderId}`,
-        is_read: false
-      }
-    ]);
+    const { error } = await supabase.rpc('partner_mark_delivered', { p_order_id: orderId });
+    if (error) alert('Could not mark as delivered: ' + error.message);
 
     setMarking(false);
     setSelectedOrder(null);
@@ -236,22 +215,8 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = () 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 bg-surface-container-low rounded-xl border border-outline-variant/30">
               {order.prescription_url.split(',').map((url, idx) => (
                 <div key={idx} className="flex flex-col gap-1.5">
-                  <div
-                    className="w-full h-24 rounded-lg overflow-hidden border border-outline-variant/30 bg-white cursor-pointer hover:opacity-80 transition-opacity relative group"
-                    onClick={() => window.open(supabase.storage.from('prescriptions').getPublicUrl(url).data.publicUrl, '_blank')}
-                  >
-                    {url.toLowerCase().endsWith('.pdf') ? (
-                      <div className="w-full h-full flex items-center justify-center bg-zinc-100">
-                        <span className="text-xs font-bold text-zinc-500">PDF</span>
-                      </div>
-                    ) : (
-                      <img
-                        src={supabase.storage.from('prescriptions').getPublicUrl(url).data.publicUrl}
-                        alt={`Prescription ${idx + 1}`}
-                        className="w-full h-full object-cover"
-                        onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                      />
-                    )}
+                  <div className="w-full h-24 rounded-lg overflow-hidden border border-outline-variant/30 bg-white hover:opacity-80 transition-opacity relative group">
+                    <PrescriptionFile path={url} alt={`Prescription ${idx + 1}`} />
                   </div>
                   <p className="text-[10px] text-on-surface-variant truncate">{url.split('/').pop()}</p>
                 </div>

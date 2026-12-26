@@ -30,7 +30,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onNavigate, onToggleMobile
 
   const loadNotifications = async () => {
     try {
-      let query = supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(15);
+      let query = supabase.from('notifications').select('*, notification_reads(notification_id)').order('created_at', { ascending: false }).limit(15);
       
       if (role === 'admin') {
         query = query.in('recipient_type', ['admin', 'all']);
@@ -42,8 +42,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onNavigate, onToggleMobile
 
       const { data, error } = await query;
       if (!error && data) {
-        setNotifications(data);
-        setUnreadCount(data.filter(n => !n.is_read).length);
+        const withReadState = data.map(n => ({ ...n, is_read: n.notification_reads.length > 0 }));
+        setNotifications(withReadState);
+        setUnreadCount(withReadState.filter(n => !n.is_read).length);
       }
     } catch (err) {
       console.error('Error fetching admin/partner notifications:', err);
@@ -54,7 +55,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onNavigate, onToggleMobile
     try {
       const unreadIds = notifications.filter(n => !n.is_read).map(n => n.id);
       if (unreadIds.length > 0) {
-        await supabase.from('notifications').update({ is_read: true }).in('id', unreadIds);
+        await supabase
+          .from('notification_reads')
+          .upsert(unreadIds.map(id => ({ notification_id: id })), { ignoreDuplicates: true });
         setNotifications(notifications.map(n => ({ ...n, is_read: true })));
         setUnreadCount(0);
       }
