@@ -24,7 +24,7 @@ export const LoginScreen: React.FC = () => {
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!emailOrPhone.includes('@')) {
-      setError('Please enter a valid email address to reset your password.');
+      setError('Password reset needs an email address. If you sign in with a phone number, please ask your admin for help.');
       return;
     }
     setLoading(true);
@@ -35,7 +35,7 @@ export const LoginScreen: React.FC = () => {
     if (err) {
       setError(err);
     } else {
-      setSuccess('Check your email for the reset link!');
+      setSuccess('If an account uses that email, a reset link is on its way. Check your spam folder too.');
     }
     setLoading(false);
   };

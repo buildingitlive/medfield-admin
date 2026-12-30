@@ -8,24 +8,33 @@ interface UpdatePasswordScreenProps {
 }
 
 export const UpdatePasswordScreen: React.FC<UpdatePasswordScreenProps> = ({ onNavigate }) => {
-  const { updatePassword } = useAuth();
+  const { updatePassword, resetPassword } = useAuth();
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
+  // A valid reset link signs the person in before this screen opens. No session
+  // means the link has expired or was already used, so offer a new one.
+  const [linkExpired, setLinkExpired] = useState(false);
+  const [email, setEmail] = useState('');
+  const [linkSent, setLinkSent] = useState(false);
+
   useEffect(() => {
-    const hash = window.location.hash;
-    if (hash && hash.includes('type=recovery')) {
-      window.history.replaceState({}, document.title, window.location.pathname);
-    } else {
-      supabase.auth.getSession().then(({ data: { session } }) => {
-        if (!session) {
-          onNavigate('/dashboard');
-        }
-      });
-    }
-  }, [onNavigate]);
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setLinkExpired(!session);
+    });
+  }, []);
+
+  const handleNewLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setLoading(true);
+    const { error } = await resetPassword(email.trim());
+    setLoading(false);
+    if (error) setErrorMsg(error);
+    else setLinkSent(true);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,8 +93,12 @@ export const UpdatePasswordScreen: React.FC<UpdatePasswordScreenProps> = ({ onNa
                 src="/logo.png"
               />
             </div>
-            <h1 className="text-[28px] leading-[36px] font-semibold text-primary tracking-tight">Create New Password</h1>
-            <p className="text-xs text-on-surface-variant mt-1">Enter your new password below to secure your account.</p>
+            <h1 className="text-[28px] leading-[36px] font-semibold text-primary tracking-tight">{linkExpired ? 'This Link Has Expired' : 'Create New Password'}</h1>
+            <p className="text-xs text-on-surface-variant mt-1">
+              {linkExpired
+                ? 'Reset links work once, for a limited time. Enter your email and we will send a new one.'
+                : 'Enter your new password below to secure your account.'}
+            </p>
           </div>
 
           {errorMsg && (
@@ -94,6 +107,41 @@ export const UpdatePasswordScreen: React.FC<UpdatePasswordScreenProps> = ({ onNa
             </div>
           )}
 
+          {linkExpired && (linkSent ? (
+            <p role="status" className="w-full p-3 rounded-lg bg-primary/10 text-sm text-primary font-medium text-center">
+              If an account uses that email, a new link is on its way. Check your spam folder too.
+            </p>
+          ) : (
+            <form onSubmit={handleNewLink} className="w-full flex flex-col gap-4">
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-semibold tracking-wider text-on-surface-variant" htmlFor="reset-email">
+                  Email Address
+                </label>
+                <input
+                  id="reset-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest py-2.5 px-3 text-on-surface text-sm focus:outline-none focus:border-primary"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full bg-primary text-on-primary font-semibold text-sm h-[44px] rounded-lg shadow-sm hover:bg-primary-container transition-colors flex items-center justify-center disabled:opacity-60"
+              >
+                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Send New Link'}
+              </button>
+            </form>
+          ))}
+          {linkExpired && (
+            <button type="button" onClick={() => onNavigate('/')} className="mt-4 text-xs font-semibold text-primary">
+              Back to Sign In
+            </button>
+          )}
+
+          {!linkExpired && (
           <form onSubmit={handleSubmit} className="w-full flex flex-col gap-4">
             <div className="flex flex-col gap-1">
               <label className="text-xs font-semibold tracking-wider text-on-surface-variant" htmlFor="password">
@@ -122,6 +170,7 @@ export const UpdatePasswordScreen: React.FC<UpdatePasswordScreenProps> = ({ onNa
               {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Update Password'}
             </button>
           </form>
+          )}
         </div>
       </main>
     </div>
