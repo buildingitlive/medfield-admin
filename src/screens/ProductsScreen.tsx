@@ -72,9 +72,9 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = () => {
     searchTimeoutRef.current = setTimeout(async () => {
       setCatalogSearchLoading(true);
       const { data } = await supabase
-        .from('medicine_catalog')
-        .select('*')
-        .ilike('name', `%${query}%`)
+        .from('admin_products')
+        .select('id, medicine_name, company, mrp')
+        .ilike('medicine_name', `%${query}%`)
         .limit(8);
       
       setCatalogSuggestions(data || []);
@@ -85,10 +85,9 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = () => {
   const selectCatalogItem = (item: any) => {
     setForm(prev => ({
       ...prev,
-      name: item.name,
-      generic_name: item.short_composition1 || item.salt_composition || '',
-      mrp: item.price || 0,
-      description: item.medicine_desc || '',
+      name: item.medicine_name,
+      company: item.company || prev.company,
+      mrp: item.mrp || 0,
     }));
     setCatalogSuggestions([]);
   };
@@ -146,12 +145,14 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = () => {
       description: form.description,
     };
 
-    if (editId) {
-      await supabase.from('products').update(payload).eq('id', editId);
-    } else {
-      await supabase.from('products').insert(payload);
-    }
+    const { error } = editId
+      ? await supabase.from('products').update(payload).eq('id', editId)
+      : await supabase.from('products').insert(payload);
     setSaving(false);
+    if (error) {
+      alert('Could not save the product: ' + error.message);
+      return;
+    }
     setModalOpen(false);
     loadProducts();
   };
@@ -322,10 +323,10 @@ export const ProductsScreen: React.FC<ProductsScreenProps> = () => {
                         className="p-3 hover:bg-surface-container-low cursor-pointer border-b border-outline-variant/10 last:border-0"
                         onClick={() => selectCatalogItem(item)}
                       >
-                        <div className="text-sm font-semibold text-on-surface">{item.name}</div>
+                        <div className="text-sm font-semibold text-on-surface">{item.medicine_name}</div>
                         <div className="text-xs text-on-surface-variant flex justify-between mt-1">
-                          <span className="truncate max-w-[70%]">{item.manufacturer_name}</span>
-                          <span className="shrink-0 text-primary">₹{item.price}</span>
+                          <span className="truncate max-w-[70%]">{item.company || 'No company'}</span>
+                          <span className="shrink-0 text-primary">₹{item.mrp}</span>
                         </div>
                       </div>
                     ))}

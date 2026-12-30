@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Filter, Mail, Phone, Calendar, ArrowLeft, X, Loader2, ShieldAlert, ShieldCheck, FileText, Pill, ExternalLink } from 'lucide-react';
+import { Search, Mail, Phone, Calendar, ArrowLeft, X, Loader2, ShieldAlert, ShieldCheck, FileText, Pill, ExternalLink } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../lib/supabase';
 import { PrescriptionFile } from '../components/PrescriptionFile';
@@ -127,8 +127,8 @@ export const UsersScreen: React.FC<UsersScreenProps> = () => {
   };
 
   const getStatusBadge = (status: string) => {
-    if (status === 'delivered') return 'text-on-secondary-container';
-    if (status === 'cancelled') return 'text-on-error-container';
+    if (status === 'Delivered') return 'text-on-secondary-container';
+    if (status === 'Cancelled') return 'text-on-error-container';
     return 'text-on-surface-variant';
   };
 
@@ -223,9 +223,6 @@ export const UsersScreen: React.FC<UsersScreenProps> = () => {
               className="w-full pl-10 pr-4 py-2.5 bg-surface-container-low border border-outline-variant rounded-full text-sm focus:outline-none focus:border-primary"
             />
           </div>
-          <button className="px-4 py-2.5 bg-primary text-on-primary rounded-lg text-xs font-semibold flex items-center justify-center gap-2 hover:bg-primary-container transition-colors shrink-0">
-            <Filter className="w-3.5 h-3.5" /> Filter
-          </button>
         </div>
       </div>
 

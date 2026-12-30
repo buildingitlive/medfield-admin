@@ -76,10 +76,20 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
   const [cancelReason, setCancelReason] = useState('');
   const [cancelLoading, setCancelLoading] = useState(false);
 
+  // Search the whole database, not just the orders on this page
+  const [searchTerm, setSearchTerm] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearchTerm(searchQuery.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   useEffect(() => {
     loadOrders();
     loadPartners();
-  }, [page, statusFilter, assignmentFilter, sortField, sortDirection]);
+  }, [page, statusFilter, assignmentFilter, sortField, sortDirection, searchTerm]);
 
   // Listen for global refresh
   useEffect(() => {
@@ -152,7 +162,10 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
     setPartners(data || []);
   };
 
+  const latestRequest = React.useRef(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const loadOrders = async () => {
+    const request = ++latestRequest.current;
     setLoading(true);
     let query = supabase
       .from('orders')
@@ -164,8 +177,26 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
     if (assignmentFilter === 'unassigned') query = query.is('assigned_partner_id', null);
     if (assignmentFilter === 'assigned') query = query.not('assigned_partner_id', 'is', null);
 
-    const { data, count } = await query;
-    
+    if (searchTerm) {
+      // Characters with a meaning in the filter syntax cannot be searched for
+      const text = searchTerm.replace(/[,()"\\*%]/g, ' ').trim();
+      const filters = text
+        ? [`address_snapshot->>recipient_name.ilike.*${text}*`, `address_snapshot->>phone.ilike.*${text}*`]
+        : [];
+      // Order ids are shown by their first characters, e.g. #6b654297
+      const idStart = searchTerm.replace(/^#/, '').toLowerCase();
+      if (/^[0-9a-f]{1,8}$/.test(idStart)) {
+        const from = `${idStart.padEnd(8, '0')}-0000-0000-0000-000000000000`;
+        const to = `${idStart.padEnd(8, 'f')}-ffff-ffff-ffff-ffffffffffff`;
+        filters.push(`and(id.gte.${from},id.lte.${to})`);
+      }
+      if (filters.length > 0) query = query.or(filters.join(','));
+    }
+
+    const { data, count, error } = await query;
+    if (latestRequest.current !== request) return; // a newer search has started
+    setLoadError(error ? 'Could not load orders: ' + error.message : null);
+
     setOrders(data || []);
     setTotalCount(count || 0);
     setLoading(false);
@@ -180,7 +211,7 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
     }
 
     // Bulk assign
-    const { error } = await supabase.from('orders').update({ assigned_partner_id: partnerId, status: 'Verified by Pharmacy' }).in('id', orderIds);
+    const { error } = await supabase.from('orders').update({ assigned_partner_id: partnerId, status: 'Verified by Pharmacy' }).in('id', orderIds).eq('status', 'Order Confirmed');
     if (error) {
       alert('Failed to assign partner: ' + error.message);
       return;
@@ -207,8 +238,8 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
       notifs.push({
         recipient_type: 'user',
         recipient_id: o.user_id,
-        title: 'Order En Route 🚚',
-        description: `Your order #${o.id.split('-')[0]} has been verified and assigned to our field partner for dispatch.`,
+        title: 'Order Being Prepared 📦',
+        description: `Your order #${o.id.split('-')[0]} has been given to our delivery partner.`,
         type: 'order_assigned',
         link: `/orders?id=${o.id}`,
         is_read: false
@@ -218,6 +249,14 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
     if (notifs.length > 0) {
       await supabase.from('notifications').insert(notifs);
     }
+    await supabase.from('order_tracking_steps').insert(orderIds.map(order_id => ({
+      order_id,
+      title: 'With Delivery Partner',
+      description: 'Our delivery partner has your order.',
+      timestamp: new Date().toLocaleString('en-US', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+      completed: true,
+      step_order: 3,
+    })));
 
     setAssignModal({ orderIds: [], open: false });
     setSelectedOrders([]); // clear selection
@@ -240,7 +279,26 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
     const shortId = orderId.split('-')[0];
     const reason = cancelReason.trim() || 'No reason specified';
 
-    await supabase.from('orders').update({ status: 'Cancelled', notes: `[Cancelled] ${reason}` }).eq('id', orderId);
+    const { data: cancelled, error: cancelError } = await supabase
+      .from('orders')
+      .update({ status: 'Cancelled', notes: `[Cancelled] ${reason}` })
+      .eq('id', orderId)
+      .not('status', 'in', '("Delivered","Cancelled")')
+      .select('id');
+    if (cancelError || !cancelled?.length) {
+      alert('Could not cancel the order: ' + (cancelError?.message || 'it has already been delivered or cancelled.'));
+      setCancelLoading(false);
+      loadOrders();
+      return;
+    }
+    await supabase.from('order_tracking_steps').insert({
+      order_id: orderId,
+      title: 'Order Cancelled',
+      description: `Reason: ${reason}`,
+      timestamp: new Date().toLocaleString('en-US', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+      completed: true,
+      step_order: 99,
+    });
 
     // Notify customer and admin log
     const notifs: any[] = [
@@ -295,12 +353,7 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
 
   const totalPages = Math.ceil(totalCount / pageSize);
 
-  const filteredOrders = searchQuery
-    ? orders.filter(o =>
-        o.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        o.user_id.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-    : orders;
+  const filteredOrders = orders;
 
   const toggleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.checked) {
@@ -330,7 +383,7 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-outline" />
           <input
             type="text"
-            placeholder="Search orders, patients, IDs..."
+            placeholder="Search by name, phone or order ID..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2.5 bg-surface-container-low border border-outline-variant rounded-full text-sm text-on-surface focus:outline-none focus:border-primary transition-colors"
@@ -387,9 +440,13 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
 
         <div className="flex-1" />
         <span className="text-xs text-on-surface-variant">
-          Showing {(page - 1) * pageSize + 1}-{Math.min(page * pageSize, totalCount)} of {totalCount} orders
+          Showing {totalCount === 0 ? 0 : (page - 1) * pageSize + 1}-{Math.min(page * pageSize, totalCount)} of {totalCount} orders
         </span>
       </div>
+
+      {loadError && (
+        <p role="alert" className="p-3 rounded-lg bg-error/10 text-error text-sm font-medium">{loadError}</p>
+      )}
 
       {/* Table */}
       <div className="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/30 overflow-hidden">
@@ -464,7 +521,8 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
                         {new Date(order.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
                       </td>
                       <td className="py-4 px-4">
-                        <div className="text-sm font-medium text-on-surface">{order.user_id.split('-')[0]}</div>
+                        <div className="text-sm font-medium text-on-surface">{order.address_snapshot?.recipient_name || order.user_id.split('-')[0]}</div>
+                        <div className="text-xs text-on-surface-variant">{order.address_snapshot?.phone}</div>
                       </td>
                       <td className="py-4 px-4 font-medium text-sm text-on-surface">
                         {formatCurrency(order.total)}
@@ -517,7 +575,7 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              {Array.from({ length: Math.min(3, totalPages) }, (_, i) => i + 1).map(p => (
+              {Array.from({ length: Math.min(3, totalPages) }, (_, i) => Math.min(Math.max(1, page - 1), Math.max(1, totalPages - 2)) + i).map(p => (
                 <button
                   key={p}
                   onClick={() => setPage(p)}
@@ -613,8 +671,8 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
               {/* Status Banner */}
               <div className="flex items-center justify-between p-4 bg-surface-container-low rounded-xl border border-outline-variant/30">
                 <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-full ${detailsModal.status === 'delivered' ? 'bg-secondary-container text-on-secondary-container' : 'bg-primary/10 text-primary'}`}>
-                    {detailsModal.status === 'delivered' ? <CheckCircle className="w-5 h-5" /> : <Package className="w-5 h-5" />}
+                  <div className={`p-2 rounded-full ${detailsModal.status === 'Delivered' ? 'bg-secondary-container text-on-secondary-container' : 'bg-primary/10 text-primary'}`}>
+                    {detailsModal.status === 'Delivered' ? <CheckCircle className="w-5 h-5" /> : <Package className="w-5 h-5" />}
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-on-surface capitalize">{detailsModal.status}</p>
@@ -658,8 +716,8 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
               <div className="grid grid-cols-2 gap-6">
                 <div>
                   <h3 className="text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-3">Customer</h3>
-                  <div className="text-sm text-on-surface font-medium">{detailsModal.user_id.split('-')[0]}</div>
-                  <div className="text-xs text-on-surface-variant mt-1">User ID reference</div>
+                  <div className="text-sm text-on-surface font-medium">{detailsModal.address_snapshot?.recipient_name || 'Customer'}</div>
+                  <div className="text-xs text-on-surface-variant mt-1">Customer ID {detailsModal.user_id.split('-')[0]}</div>
                 </div>
                 
                 {detailsModal.address_snapshot && (
@@ -1003,7 +1061,26 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
                   if (!confirmModal) return;
                   setConfirmLoading(true);
 
+                  const fail = (message: string) => { alert(message); setConfirmLoading(false); };
                   const validItems = confirmItems.filter(it => it.medicine_name.trim());
+                  if (validItems.some(it => !(Number(it.quantity) >= 1) || !(Number(it.mrp) > 0))) {
+                    return fail('Please enter a quantity and an MRP above ₹0 for every medicine.');
+                  }
+
+                  // The customer may have cancelled while this window was open
+                  const { data: current, error: statusErr } = await supabase
+                    .from('orders').select('status').eq('id', confirmModal.id).single();
+                  if (statusErr) return fail('Could not check the order: ' + statusErr.message);
+                  if (current.status !== 'Pending Confirmation') {
+                    loadOrders();
+                    return fail(`This order is now "${current.status}", so it can't be confirmed.`);
+                  }
+
+                  // Clear items left by an earlier attempt that did not finish
+                  const { error: clearErr } = await supabase
+                    .from('order_confirmed_items').delete().eq('order_id', confirmModal.id);
+                  if (clearErr) return fail('Could not save the medicines: ' + clearErr.message);
+
                   const totalPrice = validItems.reduce((sum, it) => sum + (Number(it.mrp) * Number(it.quantity) * (1 - confirmDiscount / 100)), 0);
 
                   // 1. Insert confirmed items
@@ -1049,11 +1126,14 @@ export const OrdersScreen: React.FC<OrdersScreenProps> = ({ currentRoute }) => {
                   }
 
                   // 3. Update order status and total
-                  await supabase.from('orders').update({
+                  const { data: confirmed, error: orderErr } = await supabase.from('orders').update({
                     status: 'Order Confirmed',
                     total: totalPrice,
                     discount_percent: confirmDiscount,
-                  }).eq('id', confirmModal.id);
+                  }).eq('id', confirmModal.id).eq('status', 'Pending Confirmation').select('id');
+                  if (orderErr || !confirmed?.length) {
+                    return fail('The order was not confirmed: ' + (orderErr?.message || 'its status has changed. Please refresh.'));
+                  }
 
                   // 4. Add tracking step
                   await supabase.from('order_tracking_steps').insert({
