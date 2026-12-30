@@ -98,12 +98,11 @@ export const PartnersScreen: React.FC<PartnersScreenProps> = () => {
     if (editId) {
       // Update partner info
       const update: any = { name: form.name, phone: form.phone, region: form.region, city: form.city, margin_share: Number(form.margin_share), coordinates: form.coordinates };
-      await supabase.from('partners').update(update).eq('id', editId);
-
-      // If password provided, update via Auth admin API (will need a server function)
-      if (form.password) {
-        // Note: Password reset for partners would typically use a server-side function
-        setError('Password changes require server-side admin API. Partner can use forgot-password flow.');
+      const { error: updateError } = await supabase.from('partners').update(update).eq('id', editId);
+      if (updateError) {
+        setError(updateError.message);
+        setSaving(false);
+        return;
       }
     } else {
       let registeredEmail = form.email.trim();

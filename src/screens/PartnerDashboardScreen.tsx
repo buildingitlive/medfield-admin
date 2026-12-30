@@ -152,7 +152,7 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = () 
             <div className="text-xs text-on-surface-variant flex items-start gap-2 bg-surface-container-low p-3 rounded-lg">
               <MapPin className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-primary" />
               <span>
-                {order.address_snapshot.street ? `${order.address_snapshot.street}, ` : ''}{order.address_snapshot.city}, {order.address_snapshot.state} - {order.address_snapshot.pincode}
+                {order.address_snapshot.street ? `${order.address_snapshot.street}, ` : ''}{order.address_snapshot.city}, {order.address_snapshot.state} - {order.address_snapshot.pincode || order.address_snapshot.zip}
               </span>
             </div>
           )}
@@ -182,7 +182,7 @@ export const PartnerDashboardScreen: React.FC<PartnerDashboardScreenProps> = () 
           </div>
           
           <div className="mt-4 pt-3 border-t border-outline-variant/20 space-y-1.5">
-            {order.discount_percent && order.discount_percent > 0 ? (
+            {order.discount_percent && order.discount_percent > 0 && order.discount_percent < 100 ? (
               <>
                 <div className="flex justify-between text-xs text-on-surface-variant">
                   <span>Subtotal</span>

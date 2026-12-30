@@ -70,12 +70,14 @@ export const BannersScreen: React.FC<BannersScreenProps> = () => {
   const handleSave = async () => {
     setSaving(true);
     const payload = { ...form, image_url: form.image_url || null };
-    if (editId) {
-      await supabase.from('banners').update(payload).eq('id', editId);
-    } else {
-      await supabase.from('banners').insert(payload);
-    }
+    const { error } = editId
+      ? await supabase.from('banners').update(payload).eq('id', editId)
+      : await supabase.from('banners').insert(payload);
     setSaving(false);
+    if (error) {
+      alert('Could not save the banner: ' + error.message);
+      return;
+    }
     setModalOpen(false);
     loadBanners();
   };

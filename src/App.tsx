@@ -82,6 +82,7 @@ function AppContent() {
   // Admin Portal
   const renderAdminScreen = () => {
     switch (route.split('?')[0]) {
+      case '/':
       case '/dashboard':
         return <DashboardScreen onNavigate={navigate} />;
       case '/orders':
