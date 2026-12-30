@@ -44,6 +44,13 @@ interface AuthContextType {
   updatePassword: (password: string) => Promise<{ error: string | null }>;
 }
 
+/** Turns Supabase's reset-email errors into something a person can act on. */
+function resetEmailError(message: string, status?: number): string {
+  if (status === 429) return 'Too many reset emails were requested. Please wait a while, then try again.';
+  if (/sending recovery email/i.test(message)) return 'We could not send the email right now. Please try again later or contact support.';
+  return message;
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -262,12 +269,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/update-password`,
     });
-    return { error: error ? error.message : null };
+    return { error: error ? resetEmailError(error.message, error.status) : null };
   }, []);
 
   const updatePassword = useCallback(async (password: string): Promise<{ error: string | null }> => {
     const { error } = await supabase.auth.updateUser({ password });
-    return { error: error ? error.message : null };
+    if (error) return { error: error.message };
+    // Whoever knew the old password should not stay signed in elsewhere
+    await supabase.auth.signOut({ scope: 'others' });
+    return { error: null };
   }, []);
 
   return (

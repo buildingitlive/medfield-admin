@@ -58,11 +58,13 @@ function AppContent() {
     );
   }
 
-  // Not logged in (allow update-password route to render)
+  // A reset link signs the person in first, so check this before anything else
+  if (route === '/update-password') {
+    return <UpdatePasswordScreen onNavigate={navigate} />;
+  }
+
+  // Not logged in
   if (!user || !role) {
-    if (route === '/update-password') {
-      return <UpdatePasswordScreen onNavigate={navigate} />;
-    }
     return <LoginScreen />;
   }
 
